@@ -1,0 +1,804 @@
+@import "tailwindcss";
+
+:root {
+  --t0: #cdeeb0;
+  --bg: #f3faec;
+  --card: #fff;
+  --ink: #1f3d14;
+  --jam: #3f7d20;
+  --mute: #5c6460;
+  --pista: #e6cba8;
+  color-scheme: light;
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    position: relative;
+    background-color: var(--bg);
+    color: var(--ink);
+    font: 16px/1.45 'DM Sans', system-ui, sans-serif;
+    padding:
+      env(safe-area-inset-top)
+      env(safe-area-inset-right)
+      calc(112px + env(safe-area-inset-bottom))
+      env(safe-area-inset-left);
+    transition: background-color 0.3s;
+    min-height: 100dvh;
+    overflow-x: clip;
+  }
+
+  /* Use a fixed layer instead of background-attachment: fixed to prevent iOS Safari scroll flicker */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    background: linear-gradient(180deg, var(--t0), var(--bg) 420px);
+    transition: background 0.3s ease;
+  }
+
+  button,
+  a,
+  select,
+  input[type='range'] {
+    touch-action: manipulation;
+  }
+
+  input[type='date'] {
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+  }
+
+  /* Prevent iOS Safari forced zoom when focusing inputs smaller than 16px */
+  @media (max-width: 768px) {
+    input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    line-height: 1.1;
+  }
+}
+
+.pista-main,
+.pista-login {
+  max-width: 520px;
+  margin: auto;
+  padding: 18px;
+}
+
+.pista-login h1,
+.pista-main h1 {
+  font-size: 2.8rem;
+  color: var(--jam);
+  font-weight: 700;
+  margin: 0;
+}
+
+.pista-login h2,
+.pista-main h2 {
+  font-size: 2rem;
+  color: var(--jam);
+  font-weight: 700;
+  margin: 28px 0 10px;
+}
+
+.pista-login label {
+  display: block;
+  margin-top: 14px;
+  font-weight: 600;
+}
+
+.pista-login input:not([type='checkbox']),
+.pista-find,
+.pista-pin-input,
+.pista-va input {
+  width: 100%;
+  padding: 13px;
+  margin-top: 5px;
+  border: 1.5px solid var(--mute);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}
+
+.pista-find {
+  border: 0;
+  border-radius: 99px;
+  box-shadow: 0 4px 14px #4a2c1d2e;
+  margin-bottom: 10px;
+  margin-top: 0;
+}
+
+.pista-btn {
+  font: 600 15px 'DM Sans', system-ui, sans-serif;
+  border: 0;
+  border-radius: 99px;
+  padding: 11px 18px;
+  background: var(--jam);
+  color: #fff;
+  cursor: pointer;
+  transition: opacity 0.15s, transform 0.15s;
+}
+
+.pista-btn:hover {
+  opacity: 0.93;
+}
+
+.pista-btn:active {
+  transform: scale(0.98);
+}
+
+.pista-btn.full {
+  width: 100%;
+  margin-top: 20px;
+}
+
+.pista-btn-ghost {
+  font: 600 13px 'DM Sans', system-ui, sans-serif;
+  border: 1px solid color-mix(in srgb, var(--jam) 30%, transparent);
+  border-radius: 99px;
+  padding: 7px 14px;
+  background: #ffffffc8;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.pista-btn-ghost:hover {
+  background: #fff;
+  border-color: var(--jam);
+}
+
+/* 3D stage & orbiting labels */
+#wrap {
+  position: relative;
+}
+
+#stage {
+  position: relative;
+  overflow: hidden;
+  height: 370px;
+  background: var(--t0);
+  border: 1px solid var(--jam);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 0 0 5px #fff,
+    inset 0 0 0 6px #0000001a,
+    0 12px 28px #0000001c;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#stage:active {
+  cursor: grabbing;
+}
+
+#stage canvas {
+  display: block;
+  position: relative;
+  z-index: 1;
+  border-radius: 22px;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+#ing {
+  z-index: 2;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  margin: 0;
+  display: block;
+}
+
+#ing span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background: #5a321f;
+  color: #fff;
+  border: 1px solid #e8893a;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  white-space: nowrap;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 4px 14px #0006;
+}
+
+#turn {
+  width: 100%;
+  accent-color: var(--jam);
+  margin-top: 16px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+#turn::-webkit-slider-thumb {
+  width: 24px;
+  height: 24px;
+}
+
+#info {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+#info h3 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 0;
+  color: var(--ink);
+}
+
+/* Category chips */
+.pista-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 0 8px;
+  scrollbar-width: none;
+}
+
+.pista-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.pista-chips button {
+  font: 600 15px 'DM Sans', system-ui, sans-serif;
+  border: 0;
+  border-radius: 99px;
+  padding: 11px 18px;
+  background: #fff;
+  color: var(--ink);
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 3px 10px #7a431f1f;
+}
+
+.pista-chips button.on {
+  background: var(--jam);
+  color: #fff;
+}
+
+/* Dish cards */
+.pista-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.pista-dish {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px;
+  text-align: left;
+  background: var(--t);
+  border: 2px solid var(--t);
+  border-radius: 28px;
+  box-shadow: 0 8px 22px #7a431f1f;
+  color: #1f1f1f;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  animation: pista-bob 4s ease-in-out infinite;
+}
+
+.pista-dish:nth-child(even) {
+  animation-delay: -2s;
+}
+
+.pista-dish.on {
+  border-color: #1f1f1f;
+}
+
+.pista-dish.sold-out {
+  opacity: 0.6;
+}
+
+.pista-dish img,
+.pista-dish-placeholder {
+  width: 124px;
+  height: 104px;
+  object-fit: cover;
+  border-radius: 22px;
+  background: #fff9;
+  display: block;
+  flex-shrink: 0;
+}
+
+.pista-dish span {
+  flex: 1;
+  font: 700 1.35rem/1.15 'Cormorant Garamond', Georgia, serif;
+  min-width: 0;
+}
+
+.pista-dish small {
+  display: block;
+  font: 400 13px/1.35 'DM Sans', system-ui, sans-serif;
+  margin: 3px 0;
+  color: #3d3d3d;
+}
+
+.pista-dish b {
+  display: inline-block;
+  color: #1f1f1f;
+  font: 700 16px 'DM Sans', system-ui, sans-serif;
+  margin-top: 6px;
+}
+
+.pista-dish em {
+  float: right;
+  font: 600 12px 'DM Sans', system-ui, sans-serif;
+  font-style: normal;
+  background: #fff;
+  color: #1f1f1f;
+  border-radius: 99px;
+  padding: 5px 10px;
+  margin-top: 6px;
+}
+
+.pista-dish.shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 35%, #fffd 50%, transparent 65%);
+  transform: translateX(-100%);
+  animation: pista-sweep 0.7s ease-in-out var(--wait, 0ms) forwards;
+}
+
+@keyframes pista-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes pista-bob {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+/* Tabs */
+#tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 12px 0;
+  padding: 5px;
+  background: #fff;
+  border-radius: 99px;
+  box-shadow: 0 4px 12px #0000000d;
+}
+
+#tabs button {
+  font: 600 15px 'DM Sans', system-ui, sans-serif;
+  border: 0;
+  border-radius: 99px;
+  padding: 11px 18px;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+#tabs button.on {
+  background: var(--jam);
+  color: #fff;
+}
+
+/* Loyalty card */
+#loyal {
+  border: 1px solid #e9c77b;
+  border-radius: 22px;
+  padding: 22px;
+  color: #fff8ea;
+  background: linear-gradient(135deg, #1d3b2f, #0f231b);
+  box-shadow: 0 14px 30px #0004;
+  animation: pista-hover 4.5s ease-in-out infinite;
+}
+
+#loyal .top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+#loyal .top span:first-child {
+  font: 700 1.6rem 'Cormorant Garamond', Georgia, serif;
+}
+
+#loyal small {
+  display: block;
+  font: 400 13px 'DM Sans', system-ui, sans-serif;
+  color: #e9c77b;
+}
+
+#count {
+  font-weight: 600;
+  color: #e9c77b;
+  font-size: 1.3rem;
+}
+
+#stamps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin: 20px 0;
+}
+
+#stamps i {
+  width: 100%;
+  max-width: 74px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  border: 2px dashed #e9c77b88;
+  color: #e9c77b;
+  font-size: 20px;
+  position: relative;
+}
+
+#stamps i.got {
+  border: 2px solid #fff3d0;
+  background: radial-gradient(circle at 35% 30%, #ffe7ab, #c99a45);
+  color: #fff;
+  font-size: 28px;
+}
+
+#stamps i::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: #ffe7ab;
+  border-right-color: #e9c77b55;
+  animation: pista-ring 2.6s linear infinite;
+}
+
+#stamps i:nth-child(even)::after {
+  animation-delay: -1.3s;
+}
+
+#stamps i.press {
+  animation: pista-press 0.5s ease-out;
+}
+
+#bar {
+  height: 6px;
+  background: #ffffff22;
+  border-radius: 9px;
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+
+#bar u {
+  display: block;
+  height: 100%;
+  background: #e9c77b;
+  border-radius: 9px;
+  transition: width 0.6s ease-out;
+}
+
+#loyal .who {
+  border-top: 1px solid #ffffff2a;
+  margin-top: 16px;
+  padding-top: 12px;
+}
+
+#loyal .who span:first-child {
+  font-size: 1.2rem;
+}
+
+#loyal.won {
+  animation: pista-won 1s ease-out 2;
+}
+
+.pista-how {
+  margin-top: 16px;
+  text-align: center;
+}
+
+.pista-err {
+  color: var(--jam);
+  margin-top: 8px;
+  min-height: 1.4em;
+}
+
+@keyframes pista-hover {
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes pista-ring {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pista-press {
+  0% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(0.9);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes pista-won {
+  50% {
+    box-shadow: 0 0 0 6px #e9c77b, 0 0 36px #e9c77b;
+  }
+}
+
+/* Voice assistant - classical floating button & guide panel */
+#mic {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 18px 9px 10px;
+  background: linear-gradient(135deg, #1d3b2f, #0f231b);
+  color: #fff8ea;
+  border: 1.5px solid #e9c77b;
+  border-radius: 99px;
+  box-shadow:
+    0 10px 26px #0f231b55,
+    inset 0 1px 0 #ffffff22;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+#mic:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 14px 30px #0f231b66,
+    0 0 0 3px #e9c77b33;
+}
+
+#mic:active {
+  transform: scale(0.97);
+}
+
+#mic .mic-badge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe7ab, #c99a45);
+  color: #12261d;
+  flex-shrink: 0;
+}
+
+#mic.listening .mic-badge::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid #e9c77b;
+  animation: pista-mic-pulse 1.2s ease-out infinite;
+}
+
+#mic .mic-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.1;
+  text-align: left;
+}
+
+#mic .mic-copy strong {
+  font: 700 1.05rem 'Cormorant Garamond', Georgia, serif;
+  letter-spacing: 0.01em;
+  color: #fff8ea;
+}
+
+#mic .mic-copy small {
+  font: 600 11px 'DM Sans', system-ui, sans-serif;
+  color: #e9c77b;
+  margin-top: 2px;
+}
+
+@keyframes pista-mic-pulse {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+.pista-va {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(82px + env(safe-area-inset-bottom));
+  max-width: 500px;
+  margin: auto;
+  background: #fffdf9;
+  border: 1.5px solid #e9c77b;
+  border-radius: 24px;
+  padding: 16px;
+  box-shadow: 0 18px 44px #0f231b55;
+  max-height: min(68dvh, 540px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  z-index: 24;
+}
+
+.pista-va form {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.pista-va input {
+  margin: 0;
+  min-width: 0;
+  flex: 1;
+  border-radius: 99px;
+  padding: 10px 16px;
+  border: 1.5px solid #d5cbb8;
+  font-size: 14px;
+}
+
+.pista-va input:focus {
+  outline: none;
+  border-color: var(--jam);
+}
+
+/* Compact phone optimizations (iPhone SE, 320px–420px Android) */
+@media (max-width: 420px) {
+  .pista-main,
+  .pista-login {
+    padding: 14px;
+  }
+
+  .pista-login h1,
+  .pista-main h1 {
+    font-size: 2.3rem;
+  }
+
+  #stage {
+    height: 305px;
+  }
+
+  #ing span {
+    font-size: 11px;
+    padding: 3px 8px;
+    max-width: 125px;
+  }
+
+  .pista-dish {
+    gap: 10px;
+    padding: 8px;
+    border-radius: 22px;
+  }
+
+  .pista-dish img,
+  .pista-dish-placeholder {
+    width: 96px;
+    height: 86px;
+    border-radius: 18px;
+  }
+
+  .pista-dish span {
+    font-size: 1.18rem;
+  }
+
+  .pista-dish small {
+    font-size: 12px;
+  }
+
+  .pista-dish em {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+
+  #mic {
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    padding: 8px 14px 8px 8px;
+  }
+
+  #mic .mic-badge {
+    width: 34px;
+    height: 34px;
+  }
+
+  .pista-va {
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    padding: 14px;
+  }
+}
+
+/* Falling 3D ingredient rain */
+#rain {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0.75;
+}
+
+#rain canvas {
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pista-dish,
+  .pista-dish.shine::after,
+  #loyal,
+  #loyal.won,
+  #stamps i.press,
+  #stamps i::after,
+  #rain {
+    animation: none !important;
+  }
+  #bar u {
+    transition: none;
+  }
+  #rain {
+    display: none;
+  }
+}

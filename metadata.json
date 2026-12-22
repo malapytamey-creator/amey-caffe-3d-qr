@@ -1,0 +1,6 @@
+{
+  "name": "Pista Café menu",
+  "description": "Interactive 3D QR menu, loyalty card, voice dish finder, and admin panel for Pista Café.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
