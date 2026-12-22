@@ -337,59 +337,63 @@ export default function App() {
           onImportBackup={handleImportBackup}
         />
       ) : !user ? (
-        <form className="pista-login" onSubmit={handleLogin}>
-          <h1>Welcome to {settings.cafeName}</h1>
-          <p className="mt-1">Sign in to see the menu and collect coffee stamps.</p>
-          <label>
-            Name
-            <input
-              required
-              autoComplete="name"
-              value={loginName}
-              onChange={(e) => setLoginName(e.target.value)}
-            />
-          </label>
-          <label>
-            Mobile number
-            <input
-              required
-              type="tel"
-              inputMode="numeric"
-              pattern="[6-9][0-9]{9}"
-              title="10-digit mobile number"
-              maxLength={10}
-              value={loginMobile}
-              onChange={(e) => setLoginMobile(e.target.value)}
-            />
-          </label>
-          <label>
-            Birth date
-            <input
-              required
-              type="date"
-              value={loginBirth}
-              onChange={(e) => setLoginBirth(e.target.value)}
-            />
-          </label>
-          <label style={{fontWeight: 400, display: 'flex', alignItems: 'center', gap: 8}}>
-            <input type="checkbox" required style={{width: 'auto', margin: 0}} />
-            I agree the café may save these details for rewards.
-          </label>
-          <button type="submit" className="pista-btn full">
-            Open menu
-          </button>
-
-          <div className="mt-6 flex justify-center">
-            <button
-              type="button"
-              className="pista-btn-ghost inline-flex items-center gap-1.5"
-              onClick={() => setAdminOpen(true)}
-            >
-              <ShieldCheck className="h-4 w-4 text-[var(--jam)]" />
-              Admin panel
+        <div className="pista-login-wrap">
+          <form className="pista-login" onSubmit={handleLogin}>
+            <div className="pista-login-head">
+              <h1>Welcome to {settings.cafeName}</h1>
+              <p>Sign in to see the menu and collect coffee stamps.</p>
+            </div>
+            <label>
+              Name
+              <input
+                required
+                autoComplete="name"
+                value={loginName}
+                onChange={(e) => setLoginName(e.target.value)}
+              />
+            </label>
+            <label>
+              Mobile number
+              <input
+                required
+                type="tel"
+                inputMode="numeric"
+                pattern="[6-9][0-9]{9}"
+                title="10-digit mobile number"
+                maxLength={10}
+                value={loginMobile}
+                onChange={(e) => setLoginMobile(e.target.value)}
+              />
+            </label>
+            <label>
+              Birth date
+              <input
+                required
+                type="date"
+                value={loginBirth}
+                onChange={(e) => setLoginBirth(e.target.value)}
+              />
+            </label>
+            <label className="pista-login-agree">
+              <input type="checkbox" required />
+              <span>I agree the café may save these details for rewards.</span>
+            </label>
+            <button type="submit" className="pista-btn full">
+              Open menu
             </button>
-          </div>
-        </form>
+
+            <div className="mt-5 flex justify-center">
+              <button
+                type="button"
+                className="pista-btn-ghost inline-flex items-center gap-1.5"
+                onClick={() => setAdminOpen(true)}
+              >
+                <ShieldCheck className="h-4 w-4 text-[var(--jam)]" />
+                Admin panel
+              </button>
+            </div>
+          </form>
+        </div>
       ) : (
         <>
           <main className="pista-main">

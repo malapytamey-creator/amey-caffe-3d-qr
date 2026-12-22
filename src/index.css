@@ -32,22 +32,27 @@
     padding:
       env(safe-area-inset-top)
       env(safe-area-inset-right)
-      calc(112px + env(safe-area-inset-bottom))
+      env(safe-area-inset-bottom)
       env(safe-area-inset-left);
     transition: background-color 0.3s;
     min-height: 100dvh;
     overflow-x: clip;
   }
 
-  /* Use a fixed layer instead of background-attachment: fixed to prevent iOS Safari scroll flicker */
+  /* Use a fixed lvh layer instead of background-attachment: fixed to prevent mobile scroll flicker */
   body::before {
     content: '';
     position: fixed;
-    inset: 0;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100vh;
+    height: 100lvh;
     z-index: -2;
     pointer-events: none;
     background: linear-gradient(180deg, var(--t0), var(--bg) 420px);
     transition: background 0.3s ease;
+    transform: translateZ(0);
   }
 
   button,
@@ -83,16 +88,46 @@
   }
 }
 
-.pista-main,
-.pista-login {
+.pista-main {
   max-width: 520px;
   margin: auto;
-  padding: 18px;
+  padding: 18px 18px 112px;
+}
+
+.pista-login-wrap {
+  min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  padding: 20px 16px;
+}
+
+.pista-login {
+  width: 100%;
+  max-width: 440px;
+  margin: auto;
+  padding: 26px 22px;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(63, 125, 32, 0.16);
+  border-radius: 28px;
+  box-shadow: 0 18px 42px rgba(31, 61, 20, 0.1);
+}
+
+.pista-login-head {
+  text-align: center;
+  margin-bottom: 18px;
+}
+
+.pista-login-head p {
+  margin: 8px 0 0;
+  color: #36502b;
+  font-size: 0.96rem;
 }
 
 .pista-login h1,
 .pista-main h1 {
-  font-size: 2.8rem;
+  font-size: 2.6rem;
   color: var(--jam);
   font-weight: 700;
   margin: 0;
@@ -110,6 +145,25 @@
   display: block;
   margin-top: 14px;
   font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.pista-login .pista-login-agree {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 400;
+  font-size: 0.92rem;
+  line-height: 1.4;
+  margin-top: 16px;
+}
+
+.pista-login .pista-login-agree input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  flex-shrink: 0;
+  accent-color: var(--jam);
 }
 
 .pista-login input:not([type='checkbox']),
@@ -208,6 +262,7 @@
   border-radius: 22px;
   width: 100% !important;
   height: 100% !important;
+  transform: translateZ(0);
 }
 
 #ing {
@@ -236,6 +291,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   box-shadow: 0 4px 14px #0006;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
 }
 
 #turn {
@@ -708,14 +765,22 @@
 
 /* Compact phone optimizations (iPhone SE, 320px–420px Android) */
 @media (max-width: 420px) {
-  .pista-main,
+  .pista-main {
+    padding: 14px 14px 104px;
+  }
+
+  .pista-login-wrap {
+    padding: 16px 14px;
+  }
+
   .pista-login {
-    padding: 14px;
+    padding: 22px 18px;
+    border-radius: 24px;
   }
 
   .pista-login h1,
   .pista-main h1 {
-    font-size: 2.3rem;
+    font-size: 2.2rem;
   }
 
   #stage {
@@ -774,15 +839,24 @@
 /* Falling 3D ingredient rain */
 #rain {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
   opacity: 0.75;
+  transform: translateZ(0);
+  will-change: transform;
+  backface-visibility: hidden;
 }
 
 #rain canvas {
   display: block;
+  width: 100%;
+  height: 100%;
 }
 
 @media (prefers-reduced-motion: reduce) {

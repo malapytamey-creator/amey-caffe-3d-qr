@@ -25,7 +25,40 @@ export function DishStage({dish, allDishes, onThumbnailsReady, stageRef}: DishSt
   const activeDishRef = useRef<DishItem>(dish);
   const thumbCacheRef = useRef<Record<string, string>>({});
 
+  // Cached DOM measurements to avoid forced layout reflow inside requestAnimationFrame
+  const metricsRef = useRef<{
+    width: number;
+    height: number;
+    tags: Array<{el: HTMLSpanElement; halfW: number; lastZ: number}>;
+  }>({width: 340, height: 370, tags: []});
+
+  // Smooth damped rotation targets for drag, momentum flick, and 360° slider
+  const rotRef = useRef({
+    currentY: 0,
+    targetY: 0,
+    velocityY: 0,
+    currentTilt: 0.43,
+    targetTilt: 0.43,
+    dragging: false,
+    sliding: false,
+    lastSliderDeg: -1,
+    idleAfterDrag: 0,
+  });
+
   activeDishRef.current = dish;
+
+  const measureTags = () => {
+    const el = elRef.current;
+    const ingEl = ingRef.current;
+    if (!el || !ingEl) return;
+    const width = el.clientWidth || 340;
+    const height = el.clientHeight || 370;
+    const tags = Array.from(ingEl.children).map((node) => {
+      const span = node as HTMLSpanElement;
+      return {el: span, halfW: span.offsetWidth / 2, lastZ: -1};
+    });
+    metricsRef.current = {width, height, tags};
+  };
 
   // Boot Three.js scene once
   useEffect(() => {
@@ -37,15 +70,15 @@ export function DishStage({dish, allDishes, onThumbnailsReady, stageRef}: DishSt
       renderer = new THREE.WebGLRenderer({
         antialias: true,
         alpha: true,
-        preserveDrawingBuffer: true,
+        powerPreference: 'high-performance',
       });
     } catch {
       return;
     }
 
-    renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio || 1, window.innerWidth < 640 ? 1.5 : 2),
-    );
+    const getDpr = () =>
+      Math.min(window.devicePixelRatio || 1, window.innerWidth < 640 ? 1.35 : 1.75);
+    renderer.setPixelRatio(getDpr());
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     const width = el.clientWidth || 340;
     const height = el.clientHeight || 370;
@@ -54,13 +87,18 @@ export function DishStage({dish, allDishes, onThumbnailsReady, stageRef}: DishSt
 
     const sc = new THREE.Scene();
     const cam = new THREE.PerspectiveCamera(35, width / Math.max(height, 1), 0.1, 50);
-    let tilt = 0.43;
-    const look = () => {
-      cam.position.set(0, Math.sin(tilt) * 9, Math.cos(tilt) * 9);
-      cam.up.set(0, Math.cos(tilt), -Math.sin(tilt));
+    const rot = rotRef.current;
+    let appliedTilt = -999;
+
+    const updateCamera = (force = false) => {
+      const t = rot.currentTilt;
+      if (!force && Math.abs(t - appliedTilt) < 0.0001) return;
+      appliedTilt = t;
+      cam.position.set(0, Math.sin(t) * 9, Math.cos(t) * 9);
+      cam.up.set(0, Math.cos(t), -Math.sin(t));
       cam.lookAt(0, 0, 0);
     };
-    look();
+    updateCamera(true);
 
     sc.add(new THREE.HemisphereLight(0xffffff, 0x666655, 2.35));
     const dir = new THREE.DirectionalLight(0xffffff, 1.75);
@@ -73,95 +111,169 @@ export function DishStage({dish, allDishes, onThumbnailsReady, stageRef}: DishSt
 
     let dragX: number | null = null;
     let dragY = 0;
+    let lastMoveTime = 0;
 
     const onDown = (e: PointerEvent) => {
       dragX = e.clientX;
       dragY = e.clientY;
+      lastMoveTime = performance.now();
+      rot.dragging = true;
+      rot.velocityY = 0;
+      rot.idleAfterDrag = 0;
       try {
         el.setPointerCapture(e.pointerId);
       } catch {
         // iOS Safari may throw on synthetic/inactive pointerId
       }
     };
+
     const onMove = (e: PointerEvent) => {
-      if (dragX !== null && groupRef.current) {
-        groupRef.current.rotation.y += (e.clientX - dragX) * 0.012;
-        tilt += (e.clientY - dragY) * 0.01;
-        tilt = Math.max(-0.2, Math.min(1.3, tilt));
-        dragX = e.clientX;
-        dragY = e.clientY;
-        look();
-      }
+      if (dragX === null) return;
+      const now = performance.now();
+      const dx = e.clientX - dragX;
+      const dy = e.clientY - dragY;
+      const dtMs = Math.max(4, now - lastMoveTime);
+
+      const dYaw = dx * 0.011;
+      rot.targetY += dYaw;
+      rot.targetTilt = Math.max(-0.18, Math.min(1.28, rot.targetTilt + dy * 0.0085));
+
+      // Smoothed instantaneous velocity (radians per second) for silky release flick
+      const instantV = (dYaw / dtMs) * 1000;
+      rot.velocityY = rot.velocityY * 0.45 + instantV * 0.55;
+
+      dragX = e.clientX;
+      dragY = e.clientY;
+      lastMoveTime = now;
     };
+
     const onUp = () => {
+      if (dragX === null) return;
       dragX = null;
+      rot.dragging = false;
+      // Ignore stale velocity if the finger paused before lifting
+      if (performance.now() - lastMoveTime > 90) {
+        rot.velocityY = 0;
+      } else {
+        rot.velocityY = Math.max(-8, Math.min(8, rot.velocityY));
+      }
+      rot.idleAfterDrag = 1.6;
     };
 
     const onContextLost = (e: Event) => {
       e.preventDefault();
     };
 
+    let lastW = width;
+    let lastH = height;
     const onResize = () => {
       const w = el.clientWidth;
       const h = el.clientHeight;
       if (!w || !h) return;
-      renderer.setPixelRatio(
-        Math.min(window.devicePixelRatio || 1, window.innerWidth < 640 ? 1.5 : 2),
-      );
+      if (w === lastW && h === lastH) return;
+      lastW = w;
+      lastH = h;
+      renderer.setPixelRatio(getDpr());
       renderer.setSize(w, h, false);
       cam.aspect = w / h;
       cam.updateProjectionMatrix();
+      measureTags();
     };
 
     el.addEventListener('pointerdown', onDown);
-    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointermove', onMove, {passive: true});
     el.addEventListener('pointerup', onUp);
     el.addEventListener('pointercancel', onUp);
     el.addEventListener('lostpointercapture', onUp);
     renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
-    window.addEventListener('resize', onResize);
+    window.addEventListener('resize', onResize, {passive: true});
+
+    measureTags();
 
     const calm = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
     const vec = new THREE.Vector3();
     let rafId = 0;
+    let prevTime = 0;
 
-    const orbit = () => {
-      const g = groupRef.current;
-      const ingEl = ingRef.current;
-      if (!g || !ingEl) return;
-      const W = el.clientWidth;
-      const H = el.clientHeight;
-      if (!W || !H) return;
-      const children = Array.from(ingEl.children) as HTMLSpanElement[];
+    const onVisibilityChange = () => {
+      if (!document.hidden) prevTime = 0;
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    const orbit = (yaw: number) => {
+      const {width: W, height: H, tags} = metricsRef.current;
+      if (!W || !H || tags.length === 0) return;
       const dItem = activeDishRef.current;
+      const n = tags.length;
       const anchors =
-        dItem.anchors && dItem.anchors.length >= children.length
-          ? dItem.anchors
-          : generateDefaultAnchors(children.length);
-      const n = children.length || 1;
-      children.forEach((tag, i) => {
+        dItem.anchors && dItem.anchors.length >= n ? dItem.anchors : generateDefaultAnchors(n);
+
+      for (let i = 0; i < n; i++) {
+        const tag = tags[i];
         const [r, deg, h, col] = anchors[i] || [1.35, 0, 0];
-        const a = g.rotation.y + (col ? (deg * Math.PI) / 180 : (i * 6.2832) / n);
+        const a = yaw + (col ? (deg * Math.PI) / 180 : (i * 6.2832) / n);
         const R2 = Math.max(r, 1.15);
         vec.set(Math.sin(a) * R2, h, Math.cos(a) * R2).project(cam);
-        tag.style.transform = `translate(${((vec.x + 1) / 2) * W - tag.offsetWidth / 2}px,${
-          ((1 - vec.y) / 2) * H - 12
-        }px)`;
-        tag.style.opacity = String(0.8 + 0.2 * Math.cos(a));
-        tag.style.zIndex = String(Math.round(50 + Math.cos(a) * 40));
-      });
-    };
-
-    const loop = () => {
-      rafId = requestAnimationFrame(loop);
-      const g = groupRef.current;
-      if (g && dragX === null && !calm && spinRef.current) {
-        g.rotation.y += 0.006;
-        if (sliderRef.current) {
-          sliderRef.current.value = String((((g.rotation.y * 180) / Math.PI) % 360 + 360) % 360);
+        const tx = ((vec.x + 1) * 0.5) * W - tag.halfW;
+        const ty = ((1 - vec.y) * 0.5) * H - 12;
+        tag.el.style.transform = `translate3d(${tx.toFixed(1)}px,${ty.toFixed(1)}px,0)`;
+        const op = 0.8 + 0.2 * Math.cos(a);
+        tag.el.style.opacity = op.toFixed(2);
+        const z = Math.round(50 + Math.cos(a) * 40);
+        if (z !== tag.lastZ) {
+          tag.lastZ = z;
+          tag.el.style.zIndex = String(z);
         }
       }
-      orbit();
+    };
+
+    const loop = (now: number) => {
+      rafId = requestAnimationFrame(loop);
+      if (document.hidden) {
+        prevTime = now;
+        return;
+      }
+      if (prevTime === 0) prevTime = now;
+      const dt = Math.max(0.001, Math.min((now - prevTime) / 1000, 0.05));
+      prevTime = now;
+
+      const g = groupRef.current;
+      if (g) {
+        if (!rot.dragging) {
+          if (Math.abs(rot.velocityY) > 0.01) {
+            rot.targetY += rot.velocityY * dt;
+            rot.velocityY *= Math.pow(0.075, dt);
+          } else {
+            rot.velocityY = 0;
+            if (rot.idleAfterDrag > 0) {
+              rot.idleAfterDrag = Math.max(0, rot.idleAfterDrag - dt);
+            } else if (!calm && spinRef.current && !rot.sliding) {
+              // Gentle frame-rate-independent auto-spin (approx 0.36 rad/s)
+              rot.targetY += 0.36 * dt;
+            }
+          }
+        }
+
+        // Smooth exponential damping for silky turntable feel
+        const yawEase = 1 - Math.exp(-(rot.dragging ? 26 : 12) * dt);
+        const tiltEase = 1 - Math.exp(-(rot.dragging ? 22 : 12) * dt);
+        rot.currentY += (rot.targetY - rot.currentY) * yawEase;
+        rot.currentTilt += (rot.targetTilt - rot.currentTilt) * tiltEase;
+
+        g.rotation.y = rot.currentY;
+        updateCamera();
+
+        if (sliderRef.current && !rot.sliding) {
+          const deg = Math.round((((rot.currentY * 180) / Math.PI) % 360 + 360) % 360);
+          if (deg !== rot.lastSliderDeg) {
+            rot.lastSliderDeg = deg;
+            sliderRef.current.value = String(deg);
+          }
+        }
+
+        orbit(rot.currentY);
+      }
+
       renderer.render(sc, cam);
     };
     rafId = requestAnimationFrame(loop);
@@ -175,6 +287,7 @@ export function DishStage({dish, allDishes, onThumbnailsReady, stageRef}: DishSt
       el.removeEventListener('lostpointercapture', onUp);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       if (groupRef.current) {
         sc.remove(groupRef.current);
         disposeGroup(groupRef.current);
@@ -226,7 +339,7 @@ export function DishStage({dish, allDishes, onThumbnailsReady, stageRef}: DishSt
     }
   }, [allDishes, onThumbnailsReady]);
 
-  // Swap active 3D dish model
+  // Swap active 3D dish model & re-measure ingredient labels once
   useEffect(() => {
     const sc = sceneRef.current;
     if (!sc) return;
@@ -235,9 +348,21 @@ export function DishStage({dish, allDishes, onThumbnailsReady, stageRef}: DishSt
       disposeGroup(groupRef.current);
     }
     const g = buildDishModel(dish, true);
+    const rot = rotRef.current;
+    rot.currentY = 0;
+    rot.targetY = 0;
+    rot.velocityY = 0;
+    rot.idleAfterDrag = 0;
+    rot.lastSliderDeg = 0;
+    g.rotation.y = 0;
     sc.add(g);
     groupRef.current = g;
     spinRef.current = true;
+    if (sliderRef.current) {
+      sliderRef.current.value = '0';
+    }
+    const id = requestAnimationFrame(measureTags);
+    return () => cancelAnimationFrame(id);
   }, [dish]);
 
   const ingredientList = dish.ingredients
@@ -268,11 +393,32 @@ export function DishStage({dish, allDishes, onThumbnailsReady, stageRef}: DishSt
         max={360}
         defaultValue={0}
         aria-label="Rotate dish 360 degrees"
+        onPointerDown={() => {
+          rotRef.current.sliding = true;
+          rotRef.current.velocityY = 0;
+          spinRef.current = false;
+        }}
+        onPointerUp={() => {
+          rotRef.current.sliding = false;
+          rotRef.current.idleAfterDrag = 2.0;
+        }}
+        onPointerCancel={() => {
+          rotRef.current.sliding = false;
+        }}
         onInput={(e) => {
           spinRef.current = false;
-          if (groupRef.current) {
-            groupRef.current.rotation.y = (Number(e.currentTarget.value) * Math.PI) / 180;
-          }
+          const deg = Number(e.currentTarget.value);
+          const rot = rotRef.current;
+          // Choose shortest rotational path from current angle so 359° → 0° glides smoothly
+          const desired = (deg * Math.PI) / 180;
+          const base = rot.targetY;
+          const normBase = ((base % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+          let delta = desired - normBase;
+          if (delta > Math.PI) delta -= Math.PI * 2;
+          if (delta < -Math.PI) delta += Math.PI * 2;
+          rot.targetY = base + delta;
+          rot.velocityY = 0;
+          rot.lastSliderDeg = Math.round(deg);
         }}
       />
 

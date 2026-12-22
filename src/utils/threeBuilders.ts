@@ -327,19 +327,19 @@ function buildDeluxeBurger(g: THREE.Group) {
   ) => {
     const m = new THREE.Mesh(
       geo,
-      new THREE.MeshStandardMaterial({roughness: 0.55, side: THREE.DoubleSide, ...o}),
+      new THREE.MeshStandardMaterial({roughness: 0.55, ...o}),
     );
     m.position.y = y;
     g.add(m);
     return m;
   };
-  const lathe = (pts: [number, number][]) =>
+  const lathe = (pts: [number, number][], segs = 40) =>
     new THREE.LatheGeometry(
       pts.map(([x, y]) => new THREE.Vector2(x, y)),
-      64,
+      segs,
     );
-  const sheet = (r0: number, r1: number, f: (a: number, k: number) => number) => {
-    const geo = new THREE.RingGeometry(r0, r1, 128, 8);
+  const sheet = (r0: number, r1: number, f: (a: number, k: number) => number, radialSegs = 64) => {
+    const geo = new THREE.RingGeometry(r0, r1, radialSegs, 5);
     const v = geo.attributes.position;
     for (let i = 0; i < v.count; i++) {
       const x = v.getX(i);
@@ -354,6 +354,7 @@ function buildDeluxeBurger(g: THREE.Group) {
     return geo;
   };
 
+  // Plate
   mat(
     lathe([
       [0, -1.1],
@@ -363,8 +364,13 @@ function buildDeluxeBurger(g: THREE.Group) {
       [1.8, -0.98],
       [0, -0.98],
     ]),
-    {map: makeTex('#f4f7fa', ['#1f6fb2', '#3b8fd0'], 260, 11), roughness: 0.25},
+    {
+      map: makeTex('#f4f7fa', ['#1f6fb2', '#3b8fd0'], 260, 11),
+      roughness: 0.25,
+      side: THREE.DoubleSide,
+    },
   );
+  // Bottom bun
   mat(
     lathe([
       [0, -0.97],
@@ -375,12 +381,21 @@ function buildDeluxeBurger(g: THREE.Group) {
     ]),
     {map: makeTex('#dfa45c', ['#c98a42', '#edbd7c'], 500, 4)},
   );
-  const sauce: THREE.MeshStandardMaterialParameters = {color: 0xf0a983, roughness: 0.3};
-  mat(
-    sheet(0.001, 1.42, (a, k) => -0.62 + 0.03 * Math.sin(a * 9) * k),
-    sauce,
+
+  // Shared house sauce material
+  const sauceMat = new THREE.MeshStandardMaterial({
+    color: 0xf0a983,
+    roughness: 0.3,
+    side: THREE.DoubleSide,
+  });
+  const lowerSauce = new THREE.Mesh(
+    sheet(0.001, 1.42, (a, k) => -0.62 + 0.03 * Math.sin(a * 9) * k, 48),
+    sauceMat,
   );
-  const pg = new THREE.CylinderGeometry(1.4, 1.4, 0.3, 64, 3);
+  g.add(lowerSauce);
+
+  // Grilled patty
+  const pg = new THREE.CylinderGeometry(1.4, 1.4, 0.3, 40, 2);
   const v = pg.attributes.position;
   for (let i = 0; i < v.count; i++) {
     const x = v.getX(i);
@@ -395,46 +410,79 @@ function buildDeluxeBurger(g: THREE.Group) {
     {map: makeTex('#4a2413', ['#170a05', '#6e3a1e', '#2a1208'], 900, 6), roughness: 0.4},
     -0.46,
   );
+
+  // Melted cheddar
   mat(
     sheet(
       0.001,
       1.52,
       (a, k) =>
         -0.27 - (k > 0.75 ? (k - 0.75) * (0.5 + 1.1 * Math.pow(Math.abs(Math.sin(a * 2)), 6)) : 0),
+      56,
     ),
-    {color: 0xffb312, roughness: 0.3},
+    {color: 0xffb312, roughness: 0.3, side: THREE.DoubleSide},
   );
-  for (let i = 0; i < 90; i++) {
+
+  // Caramelised onions rendered as 1 InstancedMesh (1 draw call instead of 90!)
+  const onionCount = 72;
+  const onionGeo = new THREE.TorusGeometry(0.16, 0.038, 5, 12, 3.6);
+  const onionMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.25,
+  });
+  const onions = new THREE.InstancedMesh(onionGeo, onionMat, onionCount);
+  const dummy = new THREE.Object3D();
+  const onionColors = [
+    new THREE.Color(0xc98a3c),
+    new THREE.Color(0xe4b76a),
+    new THREE.Color(0x9a5a22),
+  ];
+  for (let i = 0; i < onionCount; i++) {
     const a = i * 2.4;
-    const r = 1.45 * Math.sqrt((i + 1) / 90);
-    const o = mat(
-      new THREE.TorusGeometry(0.14 + (i % 4) * 0.03, 0.038, 6, 14, 3.6),
-      {
-        color: [0xc98a3c, 0xe4b76a, 0x9a5a22][i % 3],
-        roughness: 0.25,
-        transparent: true,
-        opacity: 0.93,
-      },
+    const r = 1.45 * Math.sqrt((i + 1) / onionCount);
+    const scale = (0.14 + (i % 4) * 0.03) / 0.16;
+    dummy.position.set(
+      Math.cos(a) * r,
       -0.14 + (i % 5) * 0.035,
+      Math.sin(a) * r,
     );
-    o.position.x = Math.cos(a) * r;
-    o.position.z = Math.sin(a) * r;
-    o.rotation.set(1.57 + Math.sin(i) * 0.5, Math.cos(i) * 0.4, i);
+    dummy.rotation.set(1.57 + Math.sin(i) * 0.5, Math.cos(i) * 0.4, i);
+    dummy.scale.setScalar(scale);
+    dummy.updateMatrix();
+    onions.setMatrixAt(i, dummy.matrix);
+    onions.setColorAt(i, onionColors[i % 3]);
   }
-  mat(new THREE.CylinderGeometry(1.42, 1.42, 0.22, 64), {color: 0xd92a1c, roughness: 0.2}, 0.18);
+  onions.instanceMatrix.needsUpdate = true;
+  if (onions.instanceColor) onions.instanceColor.needsUpdate = true;
+  g.add(onions);
+
+  // Tomato slice
+  mat(new THREE.CylinderGeometry(1.42, 1.42, 0.22, 40), {color: 0xd92a1c, roughness: 0.2}, 0.18);
+
+  // Lettuce layers
   [
     [0.4, 0, 0x3f8f1f],
     [0.54, 1.3, 0x6db52b],
   ].forEach(([h, p, c]) =>
     mat(
-      sheet(0.3, 1.65, (a, k) => h + k * k * (0.15 * Math.sin(a * 17 + p) + 0.09 * Math.sin(a * 7 + p))),
-      {color: c, roughness: 0.7},
+      sheet(
+        0.3,
+        1.65,
+        (a, k) => h + k * k * (0.15 * Math.sin(a * 17 + p) + 0.09 * Math.sin(a * 7 + p)),
+        64,
+      ),
+      {color: c, roughness: 0.7, side: THREE.DoubleSide},
     ),
   );
-  mat(
-    sheet(0.001, 1.34, (a, k) => 0.7 + 0.03 * Math.sin(a * 6) * k),
-    sauce,
+
+  // Upper house sauce + drips sharing one material & one geometry
+  const upperSauce = new THREE.Mesh(
+    sheet(0.001, 1.34, (a, k) => 0.7 + 0.03 * Math.sin(a * 6) * k, 44),
+    sauceMat,
   );
+  g.add(upperSauce);
+
+  const dripGeo = new THREE.SphereGeometry(0.1, 10, 8);
   [
     [0.2, 0.4],
     [1.1, 0.25],
@@ -446,12 +494,14 @@ function buildDeluxeBurger(g: THREE.Group) {
       [0.7, len],
       [-0.6, len * 0.6],
     ].forEach(([top, l]) => {
-      const o = mat(new THREE.SphereGeometry(0.1, 12, 10), sauce, top - l / 2);
+      const o = new THREE.Mesh(dripGeo, sauceMat);
+      o.position.set(Math.sin(a) * 1.37, top - l / 2, Math.cos(a) * 1.37);
       o.scale.set(1, l * 6, 0.6);
-      o.position.x = Math.sin(a) * 1.37;
-      o.position.z = Math.cos(a) * 1.37;
+      g.add(o);
     });
   });
+
+  // Top brioche bun
   mat(
     lathe([
       [0, 0.72],
@@ -465,19 +515,22 @@ function buildDeluxeBurger(g: THREE.Group) {
     ]),
     {map: makeTex('#b9661f', ['#c97a2c', '#a65516', '#d8934a'], 700, 5), roughness: 0.32},
   );
+
+  // Pickles sharing one geometry and one material
+  const pickleGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.09, 20);
+  const pickleMat = new THREE.MeshStandardMaterial({
+    map: makeTex('#9a9a2c', ['#c6c45a', '#6f7418'], 120, 7),
+    roughness: 0.3,
+  });
   [
     [-1.8, 0.25],
     [-1.72, -0.3],
     [-1.55, 0.75],
   ].forEach(([x, z], i) => {
-    const o = mat(
-      new THREE.CylinderGeometry(0.34, 0.34, 0.09, 28),
-      {map: makeTex('#9a9a2c', ['#c6c45a', '#6f7418'], 120, 7), roughness: 0.3},
-      -0.82 + i * 0.04,
-    );
-    o.position.x = x;
-    o.position.z = z;
+    const o = new THREE.Mesh(pickleGeo, pickleMat);
+    o.position.set(x, -0.82 + i * 0.04, z);
     o.rotation.set(0.3 * i, 0, 0.45);
+    g.add(o);
   });
 }
 
@@ -657,18 +710,22 @@ export function buildDishModel(dish: DishItem, includeExtras = false): THREE.Gro
 
 export function disposeGroup(g: THREE.Group | null | undefined): void {
   if (!g) return;
+  const geos = new Set<THREE.BufferGeometry>();
+  const mats = new Set<THREE.Material>();
+  const texs = new Set<THREE.Texture>();
   g.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
-    if (mesh.geometry) {
-      mesh.geometry.dispose();
-    }
+    if (mesh.geometry) geos.add(mesh.geometry);
     if (mesh.material) {
-      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      mats.forEach((m) => {
+      const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      list.forEach((m) => {
+        mats.add(m);
         const std = m as THREE.MeshStandardMaterial;
-        if (std.map) std.map.dispose();
-        std.dispose();
+        if (std.map) texs.add(std.map);
       });
     }
   });
+  texs.forEach((t) => t.dispose());
+  mats.forEach((m) => m.dispose());
+  geos.forEach((geo) => geo.dispose());
 }
